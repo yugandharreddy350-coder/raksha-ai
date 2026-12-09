@@ -4,8 +4,8 @@
     "raksha-ai-backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "api/index.cjs",
-      "buildCommand": "npm install && npm run build:vercel"
+      "entrypoint": "src/index.ts",
+      "buildCommand": "npm install && npm run typecheck"
     },
     "frontend": {
       "root": "frontend",
