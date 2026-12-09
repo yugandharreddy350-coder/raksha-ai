@@ -4,8 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-const require = createRequire(import.meta.url);
-
 export class SqliteDatabase {
   public db: DatabaseSync;
 
@@ -13,7 +11,12 @@ export class SqliteDatabase {
     if (dbPath !== ':memory:') {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     }
-    const { DatabaseSync: SqliteSync } = require('node:sqlite') as {
+    const requireTarget =
+      typeof import.meta !== 'undefined' && import.meta.url
+        ? import.meta.url
+        : path.join(process.cwd(), 'package.json');
+    const localRequire = createRequire(requireTarget);
+    const { DatabaseSync: SqliteSync } = localRequire('node:sqlite') as {
       DatabaseSync: typeof DatabaseSync;
     };
     this.db = new SqliteSync(dbPath);

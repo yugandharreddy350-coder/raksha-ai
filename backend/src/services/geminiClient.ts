@@ -107,11 +107,16 @@ export async function verifyGeminiConnection(
 
   const t0 = Date.now();
   try {
-    const resp = await client.models.generateContent({
-      model: env.geminiModel,
-      contents: 'Reply with the single word OK.',
-      config: { temperature: 0 },
-    });
+    const resp = await Promise.race([
+      client.models.generateContent({
+        model: env.geminiModel,
+        contents: 'Reply with the single word OK.',
+        config: { temperature: 0 },
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Gemini verification timed out after 8s')), 8000)
+      ),
+    ]);
 
     const replyText =
       resp.text ||

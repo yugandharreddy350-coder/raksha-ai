@@ -14,7 +14,11 @@ import { emitRealtimeEvent, notifyUsersByRole } from '../services/external/notif
 
 const router = Router();
 
-fs.mkdirSync(env.uploadDir, { recursive: true });
+try {
+  fs.mkdirSync(env.uploadDir, { recursive: true });
+} catch {
+  // Handled lazily on local file write if filesystem is read-only
+}
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -405,6 +409,7 @@ router.post('/:id/evidence', requireAuth, upload.single('file'), async (req: Aut
       }
       storagePath = `supabase://incident-evidence/${remotePath}`;
     } else {
+      fs.mkdirSync(env.uploadDir, { recursive: true });
       fs.writeFileSync(path.join(env.uploadDir, storagePath), req.file.buffer);
     }
 

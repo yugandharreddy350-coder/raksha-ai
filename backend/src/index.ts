@@ -12,7 +12,11 @@ import { setSocketServer } from './services/external/notifications.js';
 const app = createApp();
 
 if (env.appMode === 'demo' && env.nodeEnv !== 'test' && process.env.VERCEL) {
-  seedDemoData(getDb());
+  try {
+    seedDemoData(getDb());
+  } catch (err) {
+    console.error('Vercel demo SQLite initialization failed:', err instanceof Error ? err.message : err);
+  }
 }
 
 export default app;
