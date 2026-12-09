@@ -15,9 +15,6 @@ export function getBackendOrigin(): string {
     return rawApi.replace(/\/api$/, '');
   }
 
-  if (import.meta.env.DEV) {
-    return 'http://localhost:4000';
-  }
   return typeof window !== 'undefined' ? window.location.origin : '';
 }
 

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "raksha-ai-backend": {
+      "root": "backend",
+      "framework": "express",
+      "entrypoint": "dist/index.js",
+      "buildCommand": "npm install && npm run build"
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "buildCommand": "npm install && npm run build",
+      "outputDirectory": "dist"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "raksha-ai-backend"
+      }
+    },
+    {
+      "source": "/health",
+      "destination": {
+        "service": "raksha-ai-backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
+    }
+  ]
+}

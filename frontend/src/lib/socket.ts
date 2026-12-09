@@ -16,7 +16,7 @@ export function connectSocket(explicitToken?: string): Socket {
     auth: token ? { token } : undefined,
     transports: ['websocket', 'polling'],
     reconnection: true,
-    reconnectionAttempts: Infinity,
+    reconnectionAttempts: 5,
     reconnectionDelay: 2000,
     reconnectionDelayMax: 10000,
   });

@@ -50,7 +50,21 @@ const hasSupabase = Boolean(
   (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) || supabaseDbUrl
 );
 
-const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').trim().replace(/\/$/, '');
+const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim().replace(/^https?:\/\//, '').replace(/\/$/, '')}`
+  : '';
+const vercelPreviewUrl = process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL.trim().replace(/^https?:\/\//, '').replace(/\/$/, '')}`
+  : '';
+
+const frontendUrl = (
+  process.env.FRONTEND_URL ||
+  vercelProdUrl ||
+  vercelPreviewUrl ||
+  'http://localhost:5173'
+)
+  .trim()
+  .replace(/\/$/, '');
 const extraCors = (process.env.CORS_ORIGINS || '')
   .split(',')
   .map((s) => s.trim().replace(/\/$/, ''))
@@ -59,6 +73,8 @@ const extraCors = (process.env.CORS_ORIGINS || '')
 const corsOrigins = Array.from(
   new Set([
     frontendUrl,
+    ...(vercelProdUrl ? [vercelProdUrl] : []),
+    ...(vercelPreviewUrl ? [vercelPreviewUrl] : []),
     ...extraCors,
     ...(process.env.NODE_ENV !== 'production'
       ? ['http://localhost:5173', 'http://127.0.0.1:5173']
@@ -96,8 +112,16 @@ export const env: EnvConfig = {
   twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
   twilioPhoneNumber: process.env.TWILIO_PHONE_NUMBER || '',
   twilioWhatsappFrom: process.env.TWILIO_WHATSAPP_FROM || '',
-  dbPath: process.env.RAKSHA_DB_PATH || path.resolve(__dirname, '../../data/raksha_ai.db'),
-  uploadDir: process.env.RAKSHA_UPLOAD_DIR || path.resolve(__dirname, '../../uploads'),
+  dbPath:
+    process.env.RAKSHA_DB_PATH ||
+    (process.env.VERCEL
+      ? '/tmp/raksha_ai.db'
+      : path.resolve(__dirname, '../../data/raksha_ai.db')),
+  uploadDir:
+    process.env.RAKSHA_UPLOAD_DIR ||
+    (process.env.VERCEL
+      ? '/tmp/raksha_uploads'
+      : path.resolve(__dirname, '../../uploads')),
 };
 
 export function getIntegrationsStatus() {

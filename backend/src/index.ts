@@ -9,6 +9,14 @@ import { seedDemoData } from './db/seed.js';
 import { createApp, isOriginAllowed } from './app.js';
 import { setSocketServer } from './services/external/notifications.js';
 
+const app = createApp();
+
+if (env.appMode === 'demo' && env.nodeEnv !== 'test' && process.env.VERCEL) {
+  seedDemoData(getDb());
+}
+
+export default app;
+
 async function bootstrap() {
   if (isPostgresActive()) {
     const pgStatus = await testPostgresConnection();
@@ -22,7 +30,6 @@ async function bootstrap() {
     seedDemoData(store);
   }
 
-  const app = createApp();
   const server = http.createServer(app);
 
   const io = new SocketIOServer(server, {
@@ -83,7 +90,9 @@ async function bootstrap() {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 }
 
-bootstrap().catch((err) => {
-  console.error('Fatal startup error:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  bootstrap().catch((err) => {
+    console.error('Fatal startup error:', err);
+    process.exit(1);
+  });
+}
