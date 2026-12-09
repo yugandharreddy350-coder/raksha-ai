@@ -1,0 +1,22 @@
+# Dependencies & builds
+node_modules/
+dist/
+build/
+coverage/
+
+# Environment & secrets (NEVER commit .env files)
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & uploads
+backend/data/
+backend/uploads/
+*.db
+*.db-wal
+*.db-shm
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

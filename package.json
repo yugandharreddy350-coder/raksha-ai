@@ -1,0 +1,15 @@
+{
+  "name": "raksha-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RAKSHA AI – Autonomous Emergency Response & Supply Chain Logistics Swarm",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
+  }
+}
