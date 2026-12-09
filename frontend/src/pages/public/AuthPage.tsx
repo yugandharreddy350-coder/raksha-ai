@@ -325,7 +325,7 @@ export const AuthPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-between p-4 sm:p-6">
-      <div className="mx-auto flex w-full max-w-5xl items-center justify-between">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
         <Logo size={36} />
         <div className="flex items-center gap-2">
           <a
@@ -354,9 +354,9 @@ export const AuthPage: React.FC = () => {
             </select>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="mx-auto my-8 grid w-full max-w-5xl gap-8 lg:grid-cols-12 items-start">
+      <main className="mx-auto my-8 grid w-full max-w-5xl gap-8 lg:grid-cols-12 items-start">
         {/* Left info panel */}
         <div className="lg:col-span-5 space-y-5 pt-2">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs text-teal-300">
@@ -411,29 +411,33 @@ export const AuthPage: React.FC = () => {
                       ? 'Set New Password'
                       : t('auth.forgotTitle')}
               </h2>
-              <div className="flex gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800">
+              <div className="flex gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800" role="tablist" aria-label="Authentication mode">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
                   onClick={() => {
                     clearPasswordRecoveryMode();
                     setMode('login');
                     clearErrors();
                   }}
                   className={`rounded-md px-3 py-1 text-xs font-medium ${
-                    mode === 'login' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
+                    mode === 'login' ? 'bg-teal-600 text-white' : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   {t('auth.submitLogin')}
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'register'}
                   onClick={() => {
                     clearPasswordRecoveryMode();
                     setMode('register');
                     clearErrors();
                   }}
                   className={`rounded-md px-3 py-1 text-xs font-medium ${
-                    mode === 'register' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
+                    mode === 'register' ? 'bg-teal-600 text-white' : 'text-slate-300 hover:text-white'
                   }`}
                 >
                   {t('auth.submitRegister')}
@@ -769,9 +773,9 @@ export const AuthPage: React.FC = () => {
             )}
           </CardBody>
         </Card>
-      </div>
+      </main>
 
-      <footer className="mx-auto w-full max-w-5xl text-center text-[11px] text-slate-500">
+      <footer className="mx-auto w-full max-w-5xl text-center text-[11px] text-slate-400">
         RAKSHA AI · Emergency Response &amp; Supply Chain Logistics Swarm · India National Emergency: 112
       </footer>
     </div>

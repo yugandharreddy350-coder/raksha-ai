@@ -329,4 +329,17 @@ describe('RAKSHA AI API End-to-End Integration', () => {
     expect(audit.status).toBe(200);
     expect(audit.body.logs.length).toBeGreaterThan(0);
   });
+
+  it('enforces strict CORS 403 for untrusted origins while permitting configured origin', async () => {
+    const blocked = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://malicious-evil-site.example');
+    expect(blocked.status).toBe(403);
+
+    const allowed = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://raksha-ai-6c6w.vercel.app');
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers['access-control-allow-origin']).toBe('https://raksha-ai-6c6w.vercel.app');
+  });
 });

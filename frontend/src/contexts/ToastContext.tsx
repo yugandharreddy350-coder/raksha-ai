@@ -47,9 +47,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             {t.type === 'info' && <Info className="h-4 w-4 shrink-0 mt-0.5 text-sky-400" />}
             <span className="flex-1">{t.message}</span>
             <button
+              type="button"
               onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              aria-label="Close"
-              className="text-slate-400 hover:text-white"
+              aria-label="Dismiss notification"
+              className="rounded p-0.5 text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
             >
               <X className="h-4 w-4" />
             </button>

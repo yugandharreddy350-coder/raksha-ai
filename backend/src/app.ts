@@ -43,10 +43,15 @@ export function createApp() {
         if (isOriginAllowed(origin)) {
           callback(null, true);
         } else {
-          callback(new Error('Origin not allowed by CORS'));
+          const corsErr = new Error('Origin not allowed by CORS') as Error & { statusCode?: number };
+          corsErr.statusCode = 403;
+          callback(corsErr);
         }
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      maxAge: 86400,
     })
   );
   app.use(express.json({ limit: '2mb' }));

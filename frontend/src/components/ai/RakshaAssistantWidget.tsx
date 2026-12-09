@@ -205,7 +205,7 @@ export const RakshaAssistantWidget: React.FC<{ embedded?: boolean }> = ({ embedd
       : 'fixed bottom-4 right-4 z-50 flex h-[560px] w-[calc(100vw-2rem)] sm:w-[440px] flex-col rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl';
 
   return (
-    <div className={containerClasses}>
+    <div className={containerClasses} role={embedded ? undefined : 'dialog'} aria-label={t('ai.title')}>
       <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3 bg-slate-900 rounded-t-2xl">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-500/20 text-teal-400">
@@ -299,6 +299,7 @@ export const RakshaAssistantWidget: React.FC<{ embedded?: boolean }> = ({ embedd
                       {tools.length > 0 && (
                         <button
                           type="button"
+                          aria-expanded={traceOpen}
                           onClick={() =>
                             setExpandedTools((prev) => ({ ...prev, [m.id]: !traceOpen }))
                           }
@@ -388,12 +389,13 @@ export const RakshaAssistantWidget: React.FC<{ embedded?: boolean }> = ({ embedd
             <Mic className="h-4 w-4" />
           </button>
           <input
+            aria-label={t('ai.placeholder')}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={t('ai.placeholder')}
-            className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none"
+            className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-400 focus:border-teal-500 focus:outline-none"
           />
-          <Button type="submit" size="sm" loading={sending}>
+          <Button type="submit" size="sm" loading={sending} aria-label={t('ai.send')}>
             <Send className="h-4 w-4" />
           </Button>
         </form>

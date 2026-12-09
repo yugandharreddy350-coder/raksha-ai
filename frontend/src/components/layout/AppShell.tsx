@@ -139,6 +139,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-teal-600 focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Honest LIVE / DEMO / OFFLINE Mode Banner */}
       <div
         className={`px-4 py-1.5 text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
@@ -203,12 +209,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
+          <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
             <div className="space-y-1">{citizenLinks.map(renderNavLink)}</div>
 
             {roleLinks.length > 0 && (
               <div className="space-y-1 pt-3 border-t border-slate-800">
-                <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Operations
                 </div>
                 {roleLinks.map(renderNavLink)}
@@ -217,7 +223,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             {adminLinks.length > 0 && (
               <div className="space-y-1 pt-3 border-t border-slate-800">
-                <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                   Authority Command
                 </div>
                 {adminLinks.map(renderNavLink)}
@@ -256,6 +262,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 onClick={() => setSidebarOpen(true)}
                 className="rounded-lg border border-slate-700 p-2 text-slate-300 lg:hidden"
                 aria-label="Open navigation"
+                aria-expanded={sidebarOpen}
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -305,7 +312,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
           </header>
 
-          <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+          <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+            {children}
+          </main>
         </div>
       </div>
 

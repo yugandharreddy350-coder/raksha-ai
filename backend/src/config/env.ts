@@ -61,7 +61,9 @@ const frontendUrl = (
   process.env.FRONTEND_URL ||
   vercelProdUrl ||
   vercelPreviewUrl ||
-  'http://localhost:5173'
+  (process.env.NODE_ENV === 'production'
+    ? 'https://raksha-ai-6c6w.vercel.app'
+    : 'http://localhost:5173')
 )
   .trim()
   .replace(/\/$/, '');
@@ -73,6 +75,7 @@ const extraCors = (process.env.CORS_ORIGINS || '')
 const corsOrigins = Array.from(
   new Set([
     frontendUrl,
+    'https://raksha-ai-6c6w.vercel.app',
     ...(vercelProdUrl ? [vercelProdUrl] : []),
     ...(vercelPreviewUrl ? [vercelPreviewUrl] : []),
     ...extraCors,

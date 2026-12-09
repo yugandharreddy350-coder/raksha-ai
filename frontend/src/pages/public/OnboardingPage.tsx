@@ -70,7 +70,7 @@ export const OnboardingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 p-4 sm:p-8 flex flex-col items-center justify-center">
+    <main className="min-h-screen bg-slate-950 p-4 sm:p-8 flex flex-col items-center justify-center">
       <div className="w-full max-w-2xl space-y-6">
         <div className="flex justify-center">
           <Logo size={40} />
@@ -195,6 +195,6 @@ export const OnboardingPage: React.FC = () => {
           </CardBody>
         </Card>
       </div>
-    </div>
+    </main>
   );
 };

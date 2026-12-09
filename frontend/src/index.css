@@ -10,6 +10,16 @@
     background-color: #020617;
     color: #f1f5f9;
   }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #2dd4bf;
+    outline-offset: 2px;
+  }
 }
 
 /* Accessibility: Large Text & High Contrast Modes */

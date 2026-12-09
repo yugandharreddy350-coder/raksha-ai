@@ -68,14 +68,23 @@ export async function runCentralOrchestrator(input: OrchestratorInput) {
   };
 
   try {
-    // 1. Location Intelligence Agent
-    const tLoc = Date.now();
-    const locationIntel = await runLocationIntelligenceAgent({
-      latitude: input.latitude,
-      longitude: input.longitude,
-      state: input.state,
-      district: input.district,
-    });
+    // 1 & 2. Run independent Location Intelligence & Weather Monitoring agents in parallel
+    const tLocWeather = Date.now();
+    const [locationIntel, weatherIntel] = await Promise.all([
+      runLocationIntelligenceAgent({
+        latitude: input.latitude,
+        longitude: input.longitude,
+        state: input.state,
+        district: input.district,
+      }),
+      runWeatherMonitoringAgent({
+        latitude: input.latitude,
+        longitude: input.longitude,
+        state: input.state,
+        district: input.district,
+      }),
+    ]);
+    const locWeatherMs = Date.now() - tLocWeather;
     await logStep(
       'LocationIntelligenceAgent',
       { lat: input.latitude, lng: input.longitude, state: input.state, district: input.district },
@@ -84,17 +93,8 @@ export async function runCentralOrchestrator(input: OrchestratorInput) {
         servicesFound: locationIntel.nearbyServices.length,
         sheltersFound: locationIntel.nearbyShelters.length,
       },
-      Date.now() - tLoc
+      locWeatherMs
     );
-
-    // 2. Weather Monitoring Agent
-    const tWeather = Date.now();
-    const weatherIntel = await runWeatherMonitoringAgent({
-      latitude: input.latitude,
-      longitude: input.longitude,
-      state: input.state,
-      district: input.district,
-    });
     await logStep(
       'WeatherMonitoringAgent',
       { state: input.state, district: input.district },
@@ -104,7 +104,7 @@ export async function runCentralOrchestrator(input: OrchestratorInput) {
         riskLevel: weatherIntel.currentWeather.riskLevel,
         alertsCount: weatherIntel.activeAlerts.length,
       },
-      Date.now() - tWeather
+      locWeatherMs
     );
 
     const contextSummary = [

@@ -73,5 +73,11 @@ describe('RAKSHA AI Frontend Multilingual & Core UI', () => {
     expect(screen.getAllByText('Email address is required.').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Password is required.')).toBeInTheDocument();
     expect(screen.queryByText('Validation failed')).not.toBeInTheDocument();
+
+    // Verify semantic landmarks and accessible controls exist
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Toggle password visibility')).toBeInTheDocument();
   });
 });

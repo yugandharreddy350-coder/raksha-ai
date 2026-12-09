@@ -104,12 +104,13 @@ export const SosModal: React.FC<SosModalProps> = ({ open, onClose, onCreated }) 
             </h2>
           </div>
           <button
+            type="button"
             onClick={() => {
               setCreatedResult(null);
               onClose();
             }}
             aria-label={t('common.close')}
-            className="text-slate-400 hover:text-white"
+            className="rounded p-1 text-slate-300 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
