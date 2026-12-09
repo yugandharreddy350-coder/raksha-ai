@@ -4,7 +4,7 @@
     "raksha-ai-backend": {
       "root": "backend",
       "framework": "express",
-      "entrypoint": "dist/index.js",
+      "entrypoint": "src/index.ts",
       "buildCommand": "npm install && npm run build"
     },
     "frontend": {

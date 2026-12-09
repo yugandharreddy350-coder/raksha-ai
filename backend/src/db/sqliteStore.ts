@@ -1,7 +1,10 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+
+const require = createRequire(import.meta.url);
 
 export class SqliteDatabase {
   public db: DatabaseSync;
@@ -10,7 +13,10 @@ export class SqliteDatabase {
     if (dbPath !== ':memory:') {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     }
-    this.db = new DatabaseSync(dbPath);
+    const { DatabaseSync: SqliteSync } = require('node:sqlite') as {
+      DatabaseSync: typeof DatabaseSync;
+    };
+    this.db = new SqliteSync(dbPath);
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.initSchema();

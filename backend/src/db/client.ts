@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { SQLInputValue } from 'node:sqlite';
+import type { SQLInputValue } from 'node:sqlite';
 import { env } from '../config/env.js';
 import { getDb } from './index.js';
 import { PgQueryable, getPgPool, toPgPlaceholders } from './pgClient.js';

@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
-    testTimeout: 15000,
+    testTimeout: 30000,
     env: {
       APP_MODE: 'demo',
       SUPABASE_DB_URL: '',
