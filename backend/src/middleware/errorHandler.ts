@@ -8,12 +8,16 @@ export function errorHandler(
   _next: NextFunction
 ): void {
   if (err instanceof ZodError) {
+    const details = err.errors.map((e) => ({
+      field: e.path.join('.') || 'request',
+      path: e.path.join('.'),
+      message: e.message,
+    }));
+    const readable = details.map((d) => `${d.field}: ${d.message}`).join('; ');
     res.status(400).json({
-      error: 'Validation failed',
-      details: err.errors.map((e) => ({
-        path: e.path.join('.'),
-        message: e.message,
-      })),
+      error: readable || 'Invalid request input',
+      code: 'VALIDATION_ERROR',
+      details,
     });
     return;
   }

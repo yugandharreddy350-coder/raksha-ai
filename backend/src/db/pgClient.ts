@@ -15,6 +15,9 @@ export function getPgPool(): Pool | null {
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 8000,
     });
+    pgPool.on('error', (err) => {
+      console.error('PostgreSQL pool idle client error:', err.message);
+    });
   }
   return pgPool;
 }

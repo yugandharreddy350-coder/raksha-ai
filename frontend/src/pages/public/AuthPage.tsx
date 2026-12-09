@@ -1,32 +1,57 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff, Globe, MapPin, PhoneCall, ShieldCheck } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { Eye, EyeOff, Globe, MailCheck, MapPin, PhoneCall, ShieldCheck } from 'lucide-react';
+import { getDashboardRouteForRole, useAuth } from '../../contexts/AuthContext';
 import { useLocationContext } from '../../contexts/LocationContext';
 import { useToast } from '../../contexts/ToastContext';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../../i18n';
 import { INDIA_STATES_DISTRICTS } from '../../lib/indiaData';
-import { apiRequest } from '../../lib/api';
+import { ApiRequestError } from '../../lib/api';
 import { Logo } from '../../components/Logo';
 import { Button, Card, CardBody, Input, Select } from '../../components/ui/Primitives';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_SELF_ROLES = new Set(['citizen', 'responder', 'hospital_admin', 'supplier', 'driver']);
 
 export const AuthPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { login, register, systemMode } = useAuth();
+  const {
+    user,
+    login,
+    register,
+    requestPasswordReset,
+    completePasswordReset,
+    resendConfirmation,
+    passwordRecoveryMode,
+    clearPasswordRecoveryMode,
+    systemMode,
+  } = useAuth();
   const { requestGpsLocation } = useLocationContext();
   const { showToast } = useToast();
 
-  const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
+  const urlMode = searchParams.get('mode');
+  const initialMode: 'login' | 'register' | 'forgot' | 'reset' =
+    urlMode === 'register'
+      ? 'register'
+      : urlMode === 'reset'
+        ? 'reset'
+        : urlMode === 'forgot'
+          ? 'forgot'
+          : 'login';
+
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
   const [showPass, setShowPass] = useState(false);
   const [rememberSession, setRememberSession] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Login fields
+  // Login & shared email/password fields (never trim password)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -36,18 +61,61 @@ export const AuthPage: React.FC = () => {
   const [mobileNumber, setMobileNumber] = useState('');
   const [stateName, setStateName] = useState('Telangana');
   const [district, setDistrict] = useState('Hyderabad');
-  const [preferredLanguage, setPreferredLanguage] = useState(i18n.language || 'en');
+  const [preferredLanguage, setPreferredLanguage] = useState(
+    (i18n.language || 'en').split('-')[0].toLowerCase()
+  );
   const [role, setRole] = useState('citizen');
   const [allowLocation, setAllowLocation] = useState(false);
   const [capturedCoords, setCapturedCoords] = useState<{ lat: number; lng: number } | null>(null);
 
+  // Password reset completion fields
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+
   const states = Object.keys(INDIA_STATES_DISTRICTS);
   const districts = INDIA_STATES_DISTRICTS[stateName] || [];
+
+  useEffect(() => {
+    if (passwordRecoveryMode) {
+      setMode('reset');
+    }
+  }, [passwordRecoveryMode]);
+
+  useEffect(() => {
+    if (user && !passwordRecoveryMode && mode !== 'reset') {
+      navigate(
+        user.onboarding_completed ? getDashboardRouteForRole(user.primary_role) : '/onboarding',
+        { replace: true }
+      );
+    }
+  }, [user, passwordRecoveryMode, mode, navigate]);
+
+  const clearErrors = () => {
+    setErrorMsg('');
+    setFieldErrors({});
+  };
+
+  const applyApiValidationErrors = (err: unknown, fallback: string) => {
+    if (err instanceof ApiRequestError && err.details && err.details.length > 0) {
+      const mapped: Record<string, string> = {};
+      for (const d of err.details) {
+        const key = d.field || d.path || '';
+        if (key && !mapped[key]) {
+          mapped[key] = d.message;
+        }
+      }
+      setFieldErrors(mapped);
+      setErrorMsg(err.message);
+      return;
+    }
+    setErrorMsg(err instanceof Error ? err.message : fallback);
+  };
 
   const handleStateChange = (newState: string) => {
     setStateName(newState);
     const list = INDIA_STATES_DISTRICTS[newState] || [];
     setDistrict(list[0] || '');
+    setFieldErrors((prev) => ({ ...prev, state: '', district: '' }));
   };
 
   const handleLocationToggle = async (checked: boolean) => {
@@ -71,27 +139,37 @@ export const AuthPage: React.FC = () => {
       navigate('/onboarding');
       return;
     }
-    if (primaryRole === 'admin') navigate('/admin/command-center');
-    else if (primaryRole === 'supplier') navigate('/supplier');
-    else if (primaryRole === 'driver') navigate('/driver');
-    else if (primaryRole === 'responder') navigate('/responder');
-    else navigate('/dashboard');
+    navigate(getDashboardRouteForRole(primaryRole));
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
-    if (!email.trim() || !password) {
-      setErrorMsg('Please enter both email address and password.');
+    clearErrors();
+    setInfoMsg('');
+    setUnconfirmedEmail('');
+
+    const cleanEmail = email.trim();
+    const errs: Record<string, string> = {};
+    if (!cleanEmail) errs.email = 'Email address is required.';
+    else if (!EMAIL_REGEX.test(cleanEmail)) errs.email = 'Enter a valid email address.';
+    if (!password) errs.password = 'Password is required.';
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setErrorMsg(Object.values(errs)[0]);
       return;
     }
+
     setSubmitting(true);
     try {
-      const u = await login(email.trim(), password, rememberSession);
+      const u = await login(cleanEmail, password, rememberSession);
       showToast(`Welcome back, ${u.full_name}`, 'success');
       routeAfterAuth(u.primary_role, u.onboarding_completed);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Login failed');
+      if (err instanceof ApiRequestError && err.code === 'EMAIL_NOT_CONFIRMED') {
+        setUnconfirmedEmail(cleanEmail);
+      }
+      applyApiValidationErrors(err, 'Login failed');
     } finally {
       setSubmitting(false);
     }
@@ -99,35 +177,65 @@ export const AuthPage: React.FC = () => {
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
-    if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters.');
+    clearErrors();
+    setInfoMsg('');
+    setUnconfirmedEmail('');
+
+    const cleanName = fullName.trim();
+    const cleanEmail = email.trim();
+    const cleanMobile = mobileNumber.trim();
+    const digitCount = (cleanMobile.match(/\d/g) || []).length;
+    const normalizedLang = (preferredLanguage || 'en').split('-')[0].toLowerCase();
+
+    const errs: Record<string, string> = {};
+    if (cleanName.length < 2) errs.fullName = 'Full name must be at least 2 characters.';
+    if (!cleanEmail) errs.email = 'Email address is required.';
+    else if (!EMAIL_REGEX.test(cleanEmail)) errs.email = 'Enter a valid email address.';
+    if (digitCount < 8 || cleanMobile.length > 20) {
+      errs.mobileNumber = 'Enter a valid 10-digit mobile number (e.g. +919876543210).';
+    }
+    if (password.length < 8) errs.password = 'Password must be at least 8 characters.';
+    if (password !== confirmPassword) errs.confirmPassword = 'Passwords do not match.';
+    if (!stateName.trim()) errs.state = 'Please select your state.';
+    if (!district.trim()) errs.district = 'Please select your district.';
+    if (!ALLOWED_SELF_ROLES.has(role)) errs.role = 'Please select a valid user role.';
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setErrorMsg(Object.values(errs)[0]);
       return;
     }
-    if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
-      return;
-    }
+
     setSubmitting(true);
     try {
-      const u = await register({
-        fullName: fullName.trim(),
-        email: email.trim(),
+      const res = await register({
+        fullName: cleanName,
+        email: cleanEmail,
         password,
-        mobileNumber: mobileNumber.trim(),
+        mobileNumber: cleanMobile,
         state: stateName,
         district,
-        preferredLanguage,
+        preferredLanguage: normalizedLang,
         role,
         locationSharingEnabled: allowLocation && Boolean(capturedCoords),
         ...(capturedCoords ? { latitude: capturedCoords.lat, longitude: capturedCoords.lng } : {}),
       });
-      setAppLanguage(preferredLanguage);
+      setAppLanguage(normalizedLang);
+
+      if (res.requiresEmailConfirmation) {
+        setInfoMsg(
+          res.message ||
+            'Account created! Please check your email and confirm your address before signing in.'
+        );
+        setUnconfirmedEmail(cleanEmail);
+        setMode('login');
+        return;
+      }
+
       showToast('Account created! Complete your quick onboarding.', 'success');
       navigate('/onboarding');
-      void u;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Registration failed');
+      applyApiValidationErrors(err, 'Registration failed');
     } finally {
       setSubmitting(false);
     }
@@ -135,17 +243,67 @@ export const AuthPage: React.FC = () => {
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
+    clearErrors();
+    setInfoMsg('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      setFieldErrors({ email: 'Enter a valid email address.' });
+      setErrorMsg('Enter a valid email address.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await apiRequest<{ message: string }>('/auth/forgot-password', {
-        method: 'POST',
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      showToast(res.message, 'info');
+      const msg = await requestPasswordReset(cleanEmail);
+      setInfoMsg(msg);
+      showToast(msg, 'info');
       setMode('login');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to request reset');
+      applyApiValidationErrors(err, 'Failed to request password reset');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCompleteResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearErrors();
+    setInfoMsg('');
+
+    const errs: Record<string, string> = {};
+    if (newPassword.length < 8) errs.newPassword = 'New password must be at least 8 characters.';
+    if (newPassword !== confirmNewPassword) {
+      errs.confirmNewPassword = 'Passwords do not match.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setErrorMsg(Object.values(errs)[0]);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await completePasswordReset(newPassword);
+      showToast('Password updated successfully!', 'success');
+      setMode('login');
+      setInfoMsg('Password updated. You can now continue with your new password.');
+    } catch (err) {
+      applyApiValidationErrors(err, 'Failed to update password');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!unconfirmedEmail) return;
+    setSubmitting(true);
+    try {
+      const msg = await resendConfirmation(unconfirmedEmail);
+      setInfoMsg(msg);
+      showToast(msg, 'info');
+    } catch (err) {
+      applyApiValidationErrors(err, 'Could not resend confirmation email');
     } finally {
       setSubmitting(false);
     }
@@ -153,13 +311,13 @@ export const AuthPage: React.FC = () => {
 
   const demoQuickLogin = async (demoEmail: string) => {
     setSubmitting(true);
-    setErrorMsg('');
+    clearErrors();
     try {
       const u = await login(demoEmail, 'RakshaDemo@2026', true);
       showToast(`Signed in to Demo Account: ${u.full_name}`, 'success');
       routeAfterAuth(u.primary_role, true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Demo login failed');
+      applyApiValidationErrors(err, 'Demo login failed');
     } finally {
       setSubmitting(false);
     }
@@ -249,14 +407,17 @@ export const AuthPage: React.FC = () => {
                   ? t('auth.loginTitle')
                   : mode === 'register'
                     ? t('auth.registerTitle')
-                    : t('auth.forgotTitle')}
+                    : mode === 'reset'
+                      ? 'Set New Password'
+                      : t('auth.forgotTitle')}
               </h2>
               <div className="flex gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
+                    clearPasswordRecoveryMode();
                     setMode('login');
-                    setErrorMsg('');
+                    clearErrors();
                   }}
                   className={`rounded-md px-3 py-1 text-xs font-medium ${
                     mode === 'login' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
@@ -267,8 +428,9 @@ export const AuthPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
+                    clearPasswordRecoveryMode();
                     setMode('register');
-                    setErrorMsg('');
+                    clearErrors();
                   }}
                   className={`rounded-md px-3 py-1 text-xs font-medium ${
                     mode === 'register' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
@@ -279,22 +441,59 @@ export const AuthPage: React.FC = () => {
               </div>
             </div>
 
+            {infoMsg && (
+              <div className="rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2.5 text-xs text-teal-200 flex items-start gap-2">
+                <MailCheck className="h-4 w-4 shrink-0 mt-0.5 text-teal-400" />
+                <div className="space-y-1.5">
+                  <p>{infoMsg}</p>
+                  {unconfirmedEmail && (
+                    <button
+                      type="button"
+                      onClick={handleResendConfirmation}
+                      disabled={submitting}
+                      className="text-teal-300 underline hover:text-white"
+                    >
+                      Resend verification email to {unconfirmedEmail}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {errorMsg && (
-              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                {errorMsg}
+              <div
+                role="alert"
+                className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200 space-y-1.5"
+              >
+                <div>{errorMsg}</div>
+                {unconfirmedEmail && (
+                  <button
+                    type="button"
+                    onClick={handleResendConfirmation}
+                    disabled={submitting}
+                    className="text-red-100 underline hover:text-white"
+                  >
+                    Resend confirmation email
+                  </button>
+                )}
               </div>
             )}
 
             {mode === 'login' && (
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
                 <Input
                   id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   label={t('auth.email')}
                   placeholder="name@example.in"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  error={fieldErrors.email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((p) => ({ ...p, email: '' }));
+                  }}
                 />
                 <div className="space-y-1.5">
                   <label htmlFor="login-password" className="block text-xs font-medium text-slate-300">
@@ -304,10 +503,18 @@ export const AuthPage: React.FC = () => {
                     <input
                       id="login-password"
                       type={showPass ? 'text' : 'password'}
+                      autoComplete="current-password"
                       required
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 pr-10 text-sm text-white focus:border-teal-500 focus:outline-none"
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFieldErrors((p) => ({ ...p, password: '' }));
+                      }}
+                      className={`w-full rounded-lg border bg-slate-950 px-3 py-2 pr-10 text-sm text-white focus:outline-none ${
+                        fieldErrors.password
+                          ? 'border-red-500 focus:border-red-400'
+                          : 'border-slate-700 focus:border-teal-500'
+                      }`}
                     />
                     <button
                       type="button"
@@ -318,6 +525,9 @@ export const AuthPage: React.FC = () => {
                       {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  {fieldErrors.password && (
+                    <p className="text-xs text-red-400">{fieldErrors.password}</p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between text-xs">
@@ -331,7 +541,10 @@ export const AuthPage: React.FC = () => {
                   </label>
                   <button
                     type="button"
-                    onClick={() => setMode('forgot')}
+                    onClick={() => {
+                      setMode('forgot');
+                      clearErrors();
+                    }}
                     className="text-teal-400 hover:underline"
                   >
                     {t('auth.forgotPassword')}
@@ -345,45 +558,68 @@ export const AuthPage: React.FC = () => {
             )}
 
             {mode === 'register' && (
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+              <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
                     label={t('auth.fullName')}
                     required
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    error={fieldErrors.fullName}
+                    onChange={(e) => {
+                      setFullName(e.target.value);
+                      setFieldErrors((p) => ({ ...p, fullName: '' }));
+                    }}
                   />
                   <Input
                     label={t('auth.mobileNumber')}
                     required
-                    placeholder="+91-98XXXXXXXX"
+                    placeholder="+919876543210"
                     value={mobileNumber}
-                    onChange={(e) => setMobileNumber(e.target.value)}
+                    error={fieldErrors.mobileNumber}
+                    onChange={(e) => {
+                      setMobileNumber(e.target.value);
+                      setFieldErrors((p) => ({ ...p, mobileNumber: '' }));
+                    }}
                   />
                 </div>
 
                 <Input
                   type="email"
+                  autoComplete="email"
                   label={t('auth.email')}
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  error={fieldErrors.email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((p) => ({ ...p, email: '' }));
+                  }}
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
                     type={showPass ? 'text' : 'password'}
+                    autoComplete="new-password"
                     label={t('auth.password')}
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    error={fieldErrors.password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setFieldErrors((p) => ({ ...p, password: '' }));
+                    }}
                   />
                   <Input
                     type={showPass ? 'text' : 'password'}
+                    autoComplete="new-password"
                     label={t('auth.confirmPassword')}
                     required
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    error={fieldErrors.confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setFieldErrors((p) => ({ ...p, confirmPassword: '' }));
+                    }}
                   />
                 </div>
 
@@ -391,6 +627,7 @@ export const AuthPage: React.FC = () => {
                   <Select
                     label={t('auth.state')}
                     value={stateName}
+                    error={fieldErrors.state}
                     onChange={(e) => handleStateChange(e.target.value)}
                   >
                     {states.map((st) => (
@@ -402,7 +639,11 @@ export const AuthPage: React.FC = () => {
                   <Select
                     label={t('auth.district')}
                     value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
+                    error={fieldErrors.district}
+                    onChange={(e) => {
+                      setDistrict(e.target.value);
+                      setFieldErrors((p) => ({ ...p, district: '' }));
+                    }}
                   >
                     {districts.map((d) => (
                       <option key={d} value={d}>
@@ -416,6 +657,7 @@ export const AuthPage: React.FC = () => {
                   <Select
                     label={t('auth.preferredLanguage')}
                     value={preferredLanguage}
+                    error={fieldErrors.preferredLanguage}
                     onChange={(e) => {
                       setPreferredLanguage(e.target.value);
                       setAppLanguage(e.target.value);
@@ -431,14 +673,17 @@ export const AuthPage: React.FC = () => {
                   <Select
                     label={t('auth.role')}
                     value={role}
-                    onChange={(e) => setRole(e.target.value)}
+                    error={fieldErrors.role}
+                    onChange={(e) => {
+                      setRole(e.target.value);
+                      setFieldErrors((p) => ({ ...p, role: '' }));
+                    }}
                   >
                     <option value="citizen">{t('auth.roles.citizen')}</option>
                     <option value="responder">{t('auth.roles.responder')}</option>
                     <option value="hospital_admin">{t('auth.roles.hospital_admin')}</option>
                     <option value="supplier">{t('auth.roles.supplier')}</option>
                     <option value="driver">{t('auth.roles.driver')}</option>
-                    <option value="admin">{t('auth.roles.admin')}</option>
                   </Select>
                 </div>
 
@@ -462,24 +707,64 @@ export const AuthPage: React.FC = () => {
             )}
 
             {mode === 'forgot' && (
-              <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
                 <Input
                   type="email"
+                  autoComplete="email"
                   label={t('auth.email')}
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  error={fieldErrors.email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setFieldErrors((p) => ({ ...p, email: '' }));
+                  }}
                 />
                 <Button type="submit" className="w-full" loading={submitting}>
                   {t('auth.sendReset')}
                 </Button>
                 <button
                   type="button"
-                  onClick={() => setMode('login')}
+                  onClick={() => {
+                    setMode('login');
+                    clearErrors();
+                  }}
                   className="text-xs text-teal-400 hover:underline"
                 >
                   {t('auth.backToLogin')}
                 </button>
+              </form>
+            )}
+
+            {mode === 'reset' && (
+              <form onSubmit={handleCompleteResetSubmit} noValidate className="space-y-4">
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  label="New Password"
+                  required
+                  value={newPassword}
+                  error={fieldErrors.newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setFieldErrors((p) => ({ ...p, newPassword: '' }));
+                  }}
+                />
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  label="Confirm New Password"
+                  required
+                  value={confirmNewPassword}
+                  error={fieldErrors.confirmNewPassword}
+                  onChange={(e) => {
+                    setConfirmNewPassword(e.target.value);
+                    setFieldErrors((p) => ({ ...p, confirmNewPassword: '' }));
+                  }}
+                />
+                <Button type="submit" className="w-full" loading={submitting}>
+                  Update Password
+                </Button>
               </form>
             )}
           </CardBody>

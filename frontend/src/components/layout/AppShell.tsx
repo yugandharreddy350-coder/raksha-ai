@@ -61,6 +61,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const roles = user?.roles || ['citizen'];
   const isAdmin = roles.includes('admin');
   const isResponder = roles.includes('responder') || isAdmin;
+  const isHospitalAdmin = roles.includes('hospital_admin') || isAdmin;
   const isSupplier = roles.includes('supplier') || isAdmin;
   const isDriver = roles.includes('driver') || isAdmin;
 
@@ -80,6 +81,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const roleLinks = [
     ...(isResponder ? [{ to: '/responder', label: t('nav.responderPortal'), icon: Siren }] : []),
+    ...(isHospitalAdmin ? [{ to: '/hospital', label: 'Hospital Portal', icon: Hospital }] : []),
     ...(isSupplier ? [{ to: '/supplier', label: t('nav.supplierPortal'), icon: Warehouse }] : []),
     ...(isDriver ? [{ to: '/driver', label: t('nav.driverPortal'), icon: Truck }] : []),
   ];
@@ -233,8 +235,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
             <button
               type="button"
-              onClick={() => {
-                logout();
+              onClick={async () => {
+                await logout();
                 navigate('/auth');
               }}
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-red-300"

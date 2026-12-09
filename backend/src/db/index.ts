@@ -4,6 +4,7 @@ import { SqliteDatabase } from './sqliteStore.js';
 
 let sqliteInstance: SqliteDatabase | null = null;
 let supabaseAdmin: SupabaseClient | null = null;
+let supabasePublic: SupabaseClient | null = null;
 
 export function getDb(customPath?: string): SqliteDatabase {
   if (!sqliteInstance) {
@@ -27,6 +28,18 @@ export function getSupabaseClient(): SupabaseClient | null {
     });
   }
   return supabaseAdmin;
+}
+
+export function getSupabasePublicClient(): SupabaseClient | null {
+  if (!env.supabaseUrl || !env.supabaseAnonKey) {
+    return null;
+  }
+  if (!supabasePublic) {
+    supabasePublic = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return supabasePublic;
 }
 
 export function getSupabaseAdmin(): SupabaseClient | null {

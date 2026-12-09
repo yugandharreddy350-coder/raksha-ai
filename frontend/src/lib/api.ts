@@ -1,3 +1,5 @@
+import { getPublicSupabaseClient } from './supabase';
+
 export function getApiBaseUrl(): string {
   const raw = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
   if (!raw) return '/api';
@@ -93,16 +95,56 @@ export function loadEmergencyCache(): { savedAt: string; data: Record<string, un
   }
 }
 
+export interface ValidationDetail {
+  field?: string;
+  path?: string;
+  message: string;
+}
+
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  details?: ValidationDetail[];
+
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    details?: ValidationDetail[]
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export async function getActiveAccessToken(): Promise<string | null> {
+  const sb = getPublicSupabaseClient();
+  if (sb) {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data.session?.access_token) {
+        return data.session.access_token;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return getStoredToken();
+}
+
 export async function apiRequest<T = unknown>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getStoredToken();
+  const token = await getActiveAccessToken();
   const headers: Record<string, string> = {
     ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) {
+  if (token && !headers.Authorization) {
     headers.Authorization = `Bearer ${token}`;
   }
 
@@ -113,13 +155,28 @@ export async function apiRequest<T = unknown>(
 
   if (!resp.ok) {
     let errMsg = `Request failed (${resp.status})`;
+    let errCode: string | undefined;
+    let errDetails: ValidationDetail[] | undefined;
     try {
-      const errBody = (await resp.json()) as { error?: string; detail?: string };
-      errMsg = errBody.error || errBody.detail || errMsg;
+      const errBody = (await resp.json()) as {
+        error?: string;
+        detail?: string;
+        code?: string;
+        details?: ValidationDetail[];
+      };
+      errCode = errBody.code;
+      errDetails = Array.isArray(errBody.details) ? errBody.details : undefined;
+      if (errDetails && errDetails.length > 0) {
+        errMsg = errDetails
+          .map((d) => `${d.field || d.path || 'input'}: ${d.message}`)
+          .join('; ');
+      } else {
+        errMsg = errBody.error || errBody.detail || errMsg;
+      }
     } catch {
       // ignore json parse failure
     }
-    throw new Error(errMsg);
+    throw new ApiRequestError(errMsg, resp.status, errCode, errDetails);
   }
 
   const contentType = resp.headers.get('content-type') || '';

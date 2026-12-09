@@ -2,11 +2,15 @@ import { io, Socket } from 'socket.io-client';
 import { getBackendOrigin, getStoredToken } from './api';
 
 let socket: Socket | null = null;
+let cachedSocketToken: string | null = null;
 
-export function connectSocket(): Socket {
+export function connectSocket(explicitToken?: string): Socket {
+  if (explicitToken) {
+    cachedSocketToken = explicitToken;
+  }
   if (socket && socket.connected) return socket;
   const url = getBackendOrigin();
-  const token = getStoredToken();
+  const token = explicitToken || cachedSocketToken || getStoredToken();
 
   socket = io(url, {
     auth: token ? { token } : undefined,
@@ -20,6 +24,7 @@ export function connectSocket(): Socket {
 }
 
 export function disconnectSocket() {
+  cachedSocketToken = null;
   if (socket) {
     socket.disconnect();
     socket = null;

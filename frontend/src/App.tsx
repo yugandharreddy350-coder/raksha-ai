@@ -24,6 +24,7 @@ import { ProfileSettingsPage } from './pages/citizen/ProfileSettingsPage';
 import { SupplierDashboard } from './pages/supplier/SupplierDashboard';
 import { DriverDashboard } from './pages/driver/DriverDashboard';
 import { ResponderDashboard } from './pages/responder/ResponderDashboard';
+import { HospitalDashboard } from './pages/hospital/HospitalDashboard';
 
 import { CommandCenterPage } from './pages/admin/CommandCenterPage';
 import { IncidentManagementPage } from './pages/admin/IncidentManagementPage';
@@ -190,6 +191,14 @@ export const App: React.FC = () => {
                 element={
                   <ProtectedRoute allowedRoles={['responder', 'admin']}>
                     <ResponderDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/hospital"
+                element={
+                  <ProtectedRoute allowedRoles={['hospital_admin', 'admin']}>
+                    <HospitalDashboard />
                   </ProtectedRoute>
                 }
               />

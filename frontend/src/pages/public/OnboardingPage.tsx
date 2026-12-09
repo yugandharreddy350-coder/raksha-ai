@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Bell, Globe, UserPlus } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { getDashboardRouteForRole, useAuth } from '../../contexts/AuthContext';
 import { useLocationContext } from '../../contexts/LocationContext';
 import { useToast } from '../../contexts/ToastContext';
 import { SUPPORTED_LANGUAGES, setAppLanguage } from '../../i18n';
@@ -61,12 +61,7 @@ export const OnboardingPage: React.FC = () => {
       setAppLanguage(language);
       await refreshUser();
       showToast('Onboarding completed!', 'success');
-      const role = user?.primary_role;
-      if (role === 'admin') navigate('/admin/command-center');
-      else if (role === 'supplier') navigate('/supplier');
-      else if (role === 'driver') navigate('/driver');
-      else if (role === 'responder') navigate('/responder');
-      else navigate('/dashboard');
+      navigate(getDashboardRouteForRole(user?.primary_role));
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to save onboarding', 'error');
     } finally {

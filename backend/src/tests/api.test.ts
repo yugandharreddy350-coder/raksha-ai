@@ -93,6 +93,56 @@ describe('RAKSHA AI API End-to-End Integration', () => {
     expect(onb.body.user.onboarding_completed).toBe(true);
   });
 
+  it('enforces field-specific validation errors, invalid login 401, duplicate 409, and blocks admin self-signup 403', async () => {
+    const emptyLogin = await request(app).post('/api/auth/login').send({ email: '', password: '' });
+    expect(emptyLogin.status).toBe(400);
+    expect(emptyLogin.body.code).toBe('VALIDATION_ERROR');
+    expect(Array.isArray(emptyLogin.body.details)).toBe(true);
+    expect(emptyLogin.body.error).not.toBe('Validation failed');
+
+    const badEmailLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'not-an-email', password: 'Password123!' });
+    expect(badEmailLogin.status).toBe(400);
+    expect(badEmailLogin.body.details.some((d: { field: string }) => d.field === 'email')).toBe(true);
+
+    const wrongPass = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'citizen@raksha-demo.in', password: 'WrongPassword123' });
+    expect(wrongPass.status).toBe(401);
+
+    const selfAdmin = await request(app).post('/api/auth/register').send({
+      fullName: 'Privilege Escalation Attempt',
+      email: 'badadmin@raksha.in',
+      password: 'Password123!',
+      mobileNumber: '+919876543219',
+      state: 'Telangana',
+      district: 'Hyderabad',
+      preferredLanguage: 'en',
+      role: 'admin',
+    });
+    expect(selfAdmin.status).toBe(403);
+    expect(selfAdmin.body.code).toBe('ADMIN_ROLE_RESTRICTED');
+
+    const dupReg = await request(app).post('/api/auth/register').send({
+      fullName: 'Duplicate Citizen',
+      email: 'citizen@raksha-demo.in',
+      password: 'Password123!',
+      mobileNumber: '+919876543218',
+      state: 'Telangana',
+      district: 'Hyderabad',
+      preferredLanguage: 'en',
+      role: 'citizen',
+    });
+    expect(dupReg.status).toBe(409);
+
+    const logoutRes = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${citizenToken}`);
+    expect(logoutRes.status).toBe(200);
+    expect(logoutRes.body.loggedOut).toBe(true);
+  });
+
   it('enforces RBAC: blocks citizens from admin command center and supply allocation', async () => {
     const dash = await request(app)
       .get('/api/admin/dashboard')
