@@ -1,5 +1,4 @@
 import http from 'node:http';
-import { Server as SocketIOServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { env } from './config/env.js';
 import { getDb } from './db/index.js';
@@ -34,8 +33,8 @@ async function bootstrap() {
     seedDemoData(store);
   }
 
+  const { Server: SocketIOServer } = await import('socket.io');
   const server = http.createServer(app);
-
   const io = new SocketIOServer(server, {
     cors: {
       origin: (origin, callback) => {

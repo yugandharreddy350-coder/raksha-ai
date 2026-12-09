@@ -1,4 +1,4 @@
-import { Server as SocketIOServer } from 'socket.io';
+import type { Server as SocketIOServer } from 'socket.io';
 import { env } from '../../config/env.js';
 import { dbClient, dbSql } from '../../db/client.js';
 import { UserRole } from '../../db/types.js';
